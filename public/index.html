@@ -159,6 +159,36 @@
     background: #e8590c; border: 0; border-radius: 14px; cursor: pointer;
   }
   .go-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* 뽑기 종류 선택 */
+  .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 12px; }
+  .mode-card {
+    padding: 26px 10px; border: 2px solid var(--line); border-radius: 16px; background: #fff;
+    text-align: center; font-size: 1.3rem; font-weight: 800; cursor: pointer; color: var(--text);
+  }
+  .mode-card:hover, .mode-card:active { border-color: var(--green); background: #e6f6ed; }
+  .mode-card .ico { display: block; font-size: 3rem; margin-bottom: 6px; }
+  .mode-card small { display: block; margin-top: 6px; font-size: .9rem; font-weight: 400; color: var(--muted); }
+  .mode-note { text-align: center; color: var(--muted); margin: 0 0 4px; }
+
+  /* 제비뽑기 */
+  .slip-board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; width: 100%; max-width: 440px; perspective: 600px; }
+  .slip {
+    height: 78px; border: 2px solid #e0cf9f; border-radius: 8px; cursor: pointer;
+    background: linear-gradient(90deg, #fff8e1 0 47%, #ead9a6 47% 53%, #fff8e1 53% 100%);
+    font-size: 1.3rem; font-weight: 800; color: #a58a3b; line-height: 1.15;
+    transform: rotate(var(--r, 0deg)); transition: transform .15s, opacity .3s;
+    box-shadow: 0 3px 6px rgba(0,0,0,.12);
+  }
+  .slip:hover:not(:disabled) { transform: rotate(0) translateY(-4px); }
+  .slip:disabled { cursor: default; }
+  .slip small { font-size: .78rem; font-weight: 600; }
+  .slip.dim { opacity: .3; }
+  .slip.open {
+    opacity: 1; color: #fff; border-color: transparent; background: var(--c);
+    animation: slipflip .6s ease both; text-shadow: 0 1px 2px rgba(0,0,0,.25);
+  }
+  @keyframes slipflip { 0% { transform: rotateY(90deg) scale(.8); } 100% { transform: rotateY(0) scale(1.1); } }
   .check-row { display: flex; gap: 8px; margin-top: 14px; }
   .check-row button { flex: 1; padding: 16px; font-size: 1.05rem; border-radius: 12px; border: 0; cursor: pointer; }
 
@@ -184,6 +214,7 @@
     .cols .types .chip { padding: 10px 12px; font-size: .98rem; }
     .spin-modal { max-width: 860px; }
     .roulette { flex-direction: row; align-items: center; gap: 28px; }
+    .lottery .slip-board { flex: 1.15; }
     .wheel-wrap { width: min(46vh, 380px); }
     .spin-side { flex: 1; }
     .modal { max-height: 94vh; }
@@ -487,7 +518,7 @@ function launchConfetti() {
   SLICES.forEach((sl) => { sl.start = acc * 3.6; acc += sl.pct; sl.end = acc * 3.6; }); // 각도(위쪽 0°, 시계 방향)
 
   let s;
-  const reset = () => { s = { step: "who", classNo: null, studentNo: null, balance: 0, cost: 10, spinning: false, rot: 0, error: "", loading: false }; };
+  const reset = () => { s = { step: "mode", mode: null, classNo: null, studentNo: null, balance: 0, cost: 10, spinning: false, rot: 0, error: "", loading: false }; };
 
   function open() { reset(); render(); q("spinOverlay").classList.add("open"); }
   function close() { if (s.spinning) return; q("spinOverlay").classList.remove("open"); loadRanking(); }
@@ -495,11 +526,26 @@ function launchConfetti() {
   function render() {
     const m = q("spinModal");
 
+    /* 0단계: 뽑기 종류 선택 */
+    if (s.step === "mode") {
+      m.innerHTML = `
+        <h3>어떤 뽑기를 할까요?</h3>
+        <div class="mode-grid">
+          <button class="mode-card" data-mode="roulette"><span class="ico">🎰</span>룰렛<small>돌려서 결과를 확인해요</small></button>
+          <button class="mode-card" data-mode="lottery"><span class="ico">🎫</span>제비뽑기<small>제비를 직접 골라 뽑아요</small></button>
+        </div>
+        <p class="mode-note">두 가지 모두 1회에 ${s.cost}점이 사용돼요.</p>
+        <div class="actions"><button class="btn-cancel" id="spCancel">취소</button></div>`;
+      m.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => { s.mode = b.dataset.mode; s.step = "who"; render(); });
+      q("spCancel").onclick = close;
+      return;
+    }
+
     /* 1단계: 반/번호 선택 */
     if (s.step === "who") {
       const ready = s.classNo && s.studentNo;
       m.innerHTML = `
-        <h3>🎰 뽑기 - 누구인가요?</h3>
+        <h3>${s.mode === "lottery" ? "🎫 제비뽑기" : "🎰 룰렛"} - 누구인가요?</h3>
         <div class="step-label">1. 반</div>
         <div class="chips">${[1,2,3,4].map((c) =>
           `<button class="chip ${s.classNo === c ? "sel" : ""}" data-class="${c}">${c}반</button>`).join("")}</div>
@@ -507,12 +553,12 @@ function launchConfetti() {
         <div class="num-grid">${Array.from({ length: 30 }, (_, i) => i + 1).map((n) =>
           `<button class="chip ${s.studentNo === n ? "sel" : ""}" data-num="${n}">${n}</button>`).join("")}</div>
         <div class="actions">
-          <button class="btn-cancel" id="spCancel">취소</button>
+          <button class="btn-cancel" id="spBack">이전</button>
           <button class="btn-ok" id="spNext" ${ready ? "" : "disabled"}>다음</button>
         </div>`;
       m.querySelectorAll("[data-class]").forEach((b) => b.onclick = () => { s.classNo = +b.dataset.class; render(); });
       m.querySelectorAll("[data-num]").forEach((b) => b.onclick = () => { s.studentNo = +b.dataset.num; render(); });
-      q("spCancel").onclick = close;
+      q("spBack").onclick = () => { s.step = "mode"; render(); };
       q("spNext").onclick = () => { s.step = "confirm"; s.error = ""; render(); };
       return;
     }
@@ -536,8 +582,8 @@ function launchConfetti() {
       return;
     }
 
-    /* 3단계: 룰렛 */
-    buildWheelView();
+    /* 3단계: 룰렛 또는 제비뽑기 */
+    if (s.mode === "lottery") buildLotteryView(); else buildWheelView();
   }
 
   async function confirmMe() {
@@ -547,7 +593,7 @@ function launchConfetti() {
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "포인트를 불러오지 못했어요.");
       s.balance = d.balance; s.cost = d.cost;
-      s.step = "wheel"; s.loading = false; render();
+      s.step = "play"; s.loading = false; render();
     } catch (e) {
       s.loading = false; s.error = e.message; render();
     }
@@ -615,6 +661,104 @@ function launchConfetti() {
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+  // 결과 문구 + 색종이 (룰렛/제비뽑기 공통)
+  function showResult(res, prize) {
+    const p = PRIZES[prize];
+    if (prize === "miss") {
+      res.className = "spin-result lose";
+      res.innerHTML = "아쉽지만 다음 기회에! 🍀";
+    } else {
+      res.className = "spin-result win";
+      res.innerHTML = `${prize === "p1" ? "🏆" : "🎉"} ${p.rank} 당첨!<br>${p.item} 🎁<br><small>선생님께 이 화면을 보여 주세요</small>`;
+      launchConfetti();
+      if (prize === "p1") setTimeout(launchConfetti, 700);
+    }
+  }
+
+  /* ----- 제비뽑기 ----- */
+  const SLIP_COUNT = 12;
+
+  function buildLotteryView() {
+    const m = q("spinModal");
+    m.innerHTML = `
+      <div class="roulette lottery">
+        <div class="slip-board" id="slipBoard">${Array.from({ length: SLIP_COUNT }, (_, i) =>
+          `<button class="slip" data-i="${i}" style="--r:${(Math.random() * 6 - 3).toFixed(1)}deg">${i + 1}</button>`).join("")}</div>
+        <div class="spin-side">
+          <h3>🎫 ${s.classNo}반 ${s.studentNo}번 제비뽑기</h3>
+          <div class="balance">내 포인트 <b id="spBal"></b>점 · 1회 <b>${s.cost}</b>점</div>
+          <div class="spin-result" id="spRes"></div>
+          <button class="go-btn" id="spAgain" style="display:none"></button>
+          <ul class="legend">${["p1", "p2", "p3", "p4", "miss"].map((k) =>
+            `<li><i style="background:${PRIZES[k].color}"></i><b>${PRIZES[k].rank}</b> ${PRIZES[k].item}</li>`).join("")}</ul>
+          <div class="actions"><button class="btn-cancel" id="spClose">닫기</button></div>
+        </div>
+      </div>`;
+    q("slipBoard").querySelectorAll(".slip").forEach((b) => b.onclick = () => pickSlip(+b.dataset.i));
+    q("spAgain").onclick = buildLotteryView;
+    q("spClose").onclick = close;
+    updateLotteryUI();
+  }
+
+  // keepMsg=true 이면 결과/오류 문구는 그대로 둡니다
+  function updateLotteryUI(keepMsg) {
+    q("spBal").textContent = s.balance;
+    const enough = s.balance >= s.cost;
+    const board = q("slipBoard");
+    const done = board.classList.contains("done");
+    board.querySelectorAll(".slip").forEach((b) => b.disabled = s.spinning || done || !enough);
+    if (!keepMsg && !done) {
+      const res = q("spRes");
+      res.className = "spin-result";
+      res.textContent = enough ? "제비를 하나 골라 눌러 보세요! 👆" : "포인트가 부족해요. 페트병을 더 기부해 주세요!";
+    }
+    q("spClose").disabled = s.spinning;
+  }
+
+  async function pickSlip(i) {
+    if (s.spinning) return;
+    s.spinning = true;
+    const board = q("slipBoard"), res = q("spRes");
+    const slip = board.querySelector(`[data-i="${i}"]`);
+    slip.textContent = "…";
+    res.className = "spin-result"; res.textContent = "제비를 펼치는 중… 🥁";
+    updateLotteryUI(true);
+
+    try {
+      // 결과는 서버가 정합니다. 어느 제비를 골랐는지는 결과에 영향이 없어요.
+      const [r] = await Promise.all([
+        fetch("/api/spin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ classNo: s.classNo, studentNo: s.studentNo }),
+        }),
+        sleep(900),
+      ]);
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "뽑기에 실패했어요.");
+
+      const p = PRIZES[d.prize];
+      board.classList.add("done");
+      board.querySelectorAll(".slip").forEach((b) => { if (b !== slip) b.classList.add("dim"); });
+      slip.style.setProperty("--c", p.color);
+      slip.classList.add("open");
+      slip.innerHTML = `${p.rank}<br><small>${p.item}</small>`;
+      s.balance = d.balance;
+      showResult(res, d.prize);
+
+      const again = q("spAgain");
+      again.style.display = "";
+      again.disabled = s.balance < s.cost;
+      again.textContent = s.balance >= s.cost ? `🎫 한 번 더 뽑기 (-${s.cost}점)` : "포인트가 부족해요";
+    } catch (e) {
+      slip.textContent = String(i + 1);
+      res.className = "spin-result lose";
+      res.textContent = e.message;
+    }
+    s.spinning = false;
+    updateLotteryUI(true);
+  }
+
   async function doSpin() {
     if (s.spinning) return;
     s.spinning = true;
@@ -640,16 +784,7 @@ function launchConfetti() {
       await sleep(5300);
 
       s.balance = d.balance;
-      const p = PRIZES[d.prize];
-      if (d.prize === "miss") {
-        res.className = "spin-result lose";
-        res.innerHTML = "아쉽지만 다음 기회에! 🍀";
-      } else {
-        res.className = "spin-result win";
-        res.innerHTML = `${d.prize === "p1" ? "🏆" : "🎉"} ${p.rank} 당첨!<br>${p.item} 🎁<br><small>선생님께 이 화면을 보여 주세요</small>`;
-        launchConfetti();
-        if (d.prize === "p1") setTimeout(launchConfetti, 700);
-      }
+      showResult(res, d.prize);
     } catch (e) {
       res.className = "spin-result lose";
       res.textContent = e.message;
