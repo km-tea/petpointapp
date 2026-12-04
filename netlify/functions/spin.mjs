@@ -37,6 +37,7 @@ export default async (req) => {
   if (!Number.isInteger(studentNo) || studentNo < 1 || studentNo > 30)
     return json({ error: "번호를 확인해 주세요." }, 400);
 
+  try {
   const sql = neon(process.env.DATABASE_URL);
   const prize = drawPrize();
 
@@ -67,6 +68,13 @@ export default async (req) => {
   `;
 
   return json({ ok: true, prize, cost: SPIN_COST, balance: b.earned - b.spent });
+  } catch (e) {
+    console.error("spin error:", e);
+    const msg = String(e?.message || e);
+    if (/relation "spins" does not exist/i.test(msg))
+      return json({ error: "뽑기 테이블이 아직 없어요. 선생님께 알려 주세요. (Neon에서 schema_spin_only.sql 실행 필요)" }, 500);
+    return json({ error: "서버 오류가 났어요. 잠시 뒤 다시 해 보세요.", detail: msg }, 500);
+  }
 };
 
 export const config = { path: "/api/spin" };
