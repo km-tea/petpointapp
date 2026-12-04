@@ -31,13 +31,20 @@
     box-shadow: 0 6px 0 var(--green-dark);
   }
   .donate-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 var(--green-dark); }
-  .rank-tabs { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .rank-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
   .rtab {
-    padding: 12px 22px; border: 2px solid var(--line); background: #fff; border-radius: 12px;
-    font-size: 1.05rem; font-weight: 700; color: var(--muted); cursor: pointer;
+    flex: 1; padding: 10px 12px; border: 2px solid var(--line); background: #fff; border-radius: 12px;
+    font-size: 1rem; font-weight: 700; color: var(--muted); cursor: pointer; white-space: nowrap;
   }
   .rtab.sel { border-color: var(--green); background: #e6f6ed; color: var(--green-dark); }
-  .rank-note { text-align: center; color: var(--muted); margin: 6px 0 14px; font-size: .95rem; }
+  .rank-note { color: var(--muted); margin: 0 0 8px; font-size: .92rem; }
+  .month-nav { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 4px 0 6px; }
+  .month-nav b { min-width: 120px; text-align: center; font-size: 1.1rem; }
+  .month-nav button {
+    width: 40px; height: 40px; border: 2px solid var(--line); background: #fff; border-radius: 10px;
+    font-size: 1rem; cursor: pointer; color: var(--green-dark);
+  }
+  .month-nav button:disabled { opacity: .3; cursor: default; }
   .grid { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
   @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
@@ -204,19 +211,24 @@
     <button class="donate-btn spin-btn" id="spinOpenBtn">🎰 뽑기</button>
   </div>
 
-  <div class="rank-tabs">
-    <button class="rtab sel" id="rtabTotal">🏆 누적 포인트 랭킹</button>
-    <button class="rtab" id="rtabCurrent">💰 현재 포인트 랭킹</button>
-  </div>
-  <p class="rank-note" id="rankNote"></p>
-
   <div class="grid">
     <section class="card">
-      <h2>🏫 반별 랭킹</h2>
+      <h2>🏫 반별 누적 랭킹</h2>
+      <p class="rank-note">지금까지 모은 점수예요. 뽑기를 해도 줄어들지 않아요.</p>
       <ol class="rank" id="classRank"><li class="empty">불러오는 중…</li></ol>
     </section>
     <section class="card">
       <h2>🏅 개인별 랭킹 TOP 20</h2>
+      <div class="rank-tabs">
+        <button class="rtab sel" id="rtabMonth">📅 월별 랭킹</button>
+        <button class="rtab" id="rtabCurrent">💰 현재 포인트 랭킹</button>
+      </div>
+      <div class="month-nav" id="monthNav">
+        <button id="monthPrev" aria-label="이전 달">◀</button>
+        <b id="monthLabel"></b>
+        <button id="monthNext" aria-label="다음 달">▶</button>
+      </div>
+      <p class="rank-note" id="rankNote"></p>
       <ol class="rank" id="studentRank"><li class="empty">불러오는 중…</li></ol>
     </section>
   </div>
@@ -249,7 +261,9 @@ function resetState() {
 
 /* ---------- 랭킹 ---------- */
 let rankData = null;
-let rankMode = "total"; // total = 누적 포인트, current = 현재 포인트
+let rankMode = "month"; // month = 월별 랭킹, current = 현재 포인트 랭킹
+const kstMonth = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" }).slice(0, 7); // 예: 2026-12
+let selMonth = kstMonth();
 
 async function loadRanking() {
   try {
@@ -263,26 +277,50 @@ async function loadRanking() {
   }
 }
 
+// "2026-12" 에서 달을 더하거나 뺍니다
+function shiftMonth(ym, d) {
+  const [y, m] = ym.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1 + d, 1));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
 function renderRanking() {
   if (!rankData) return;
-  const k = rankMode;
-  $("rtabTotal").classList.toggle("sel", k === "total");
-  $("rtabCurrent").classList.toggle("sel", k === "current");
-  $("rankNote").textContent = k === "total"
-    ? "지금까지 모은 점수예요. 뽑기를 해도 줄어들지 않아요."
-    : "모은 점수에서 뽑기에 쓴 점수를 뺀, 지금 가지고 있는 점수예요.";
+
+  // 왼쪽: 반별 누적 랭킹 (항상 누적 점수)
+  const classes = [...rankData.classes].sort((a, b) => b.total - a.total || a.class_no - b.class_no);
+  $("classRank").innerHTML = classes.map((c, i) => rankRow(i, `6학년 ${c.class_no}반`, c.total)).join("");
+
+  // 오른쪽: 개인별 랭킹 (월별 / 현재 포인트)
+  const isMonth = rankMode === "month";
+  $("rtabMonth").classList.toggle("sel", isMonth);
+  $("rtabCurrent").classList.toggle("sel", !isMonth);
+  $("monthNav").style.display = isMonth ? "" : "none";
+
+  let list;
+  if (isMonth) {
+    const [y, m] = selMonth.split("-");
+    $("monthLabel").textContent = `${y}년 ${Number(m)}월`;
+    $("rankNote").textContent = "이번 달에 모은 점수예요. 달이 바뀌면 새로 시작해요.";
+    const earliest = rankData.months.reduce((min, r) => (r.month < min ? r.month : min), kstMonth());
+    $("monthPrev").disabled = selMonth <= earliest;
+    $("monthNext").disabled = selMonth >= kstMonth();
+    list = rankData.months
+      .filter((r) => r.month === selMonth && r.points > 0)
+      .map((r) => ({ class_no: r.class_no, student_no: r.student_no, pts: r.points }));
+  } else {
+    $("rankNote").textContent = "모은 점수에서 뽑기에 쓴 점수를 뺀, 지금 가지고 있는 점수예요.";
+    list = rankData.students
+      .filter((s) => s.total > 0)
+      .map((s) => ({ class_no: s.class_no, student_no: s.student_no, pts: s.current }));
+  }
 
   // 점수가 같으면 반·번호 순
-  const classes = [...rankData.classes].sort((a, b) => b[k] - a[k] || a.class_no - b.class_no);
-  $("classRank").innerHTML = classes.map((c, i) => rankRow(i, `6학년 ${c.class_no}반`, c[k])).join("");
-
-  const students = rankData.students
-    .filter((s) => s.total > 0)
-    .sort((a, b) => b[k] - a[k] || a.class_no - b.class_no || a.student_no - b.student_no)
-    .slice(0, 20);
-  $("studentRank").innerHTML = students.length
-    ? students.map((s, i) => rankRow(i, `${s.class_no}반 ${s.student_no}번`, s[k])).join("")
-    : '<li class="empty">아직 기부 기록이 없어요.<br>첫 번째 주인공이 되어 보세요!</li>';
+  list.sort((a, b) => b.pts - a.pts || a.class_no - b.class_no || a.student_no - b.student_no);
+  list = list.slice(0, 20);
+  $("studentRank").innerHTML = list.length
+    ? list.map((s, i) => rankRow(i, `${s.class_no}반 ${s.student_no}번`, s.pts)).join("")
+    : `<li class="empty">${isMonth ? "이 달에는 아직 기부 기록이 없어요." : "아직 기부 기록이 없어요."}<br>첫 번째 주인공이 되어 보세요!</li>`;
 }
 
 function rankRow(i, name, pts) {
@@ -624,8 +662,10 @@ function launchConfetti() {
   q("spinOverlay").onclick = (e) => { if (e.target.id === "spinOverlay") close(); };
 })();
 
-$("rtabTotal").onclick = () => { rankMode = "total"; renderRanking(); };
+$("rtabMonth").onclick = () => { rankMode = "month"; renderRanking(); };
 $("rtabCurrent").onclick = () => { rankMode = "current"; renderRanking(); };
+$("monthPrev").onclick = () => { selMonth = shiftMonth(selMonth, -1); renderRanking(); };
+$("monthNext").onclick = () => { selMonth = shiftMonth(selMonth, 1); renderRanking(); };
 $("openBtn").onclick = openModal;
 $("overlay").onclick = (e) => { if (e.target.id === "overlay") closeModal(); };
 

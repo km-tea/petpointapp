@@ -9,8 +9,9 @@ const json = (data, status = 200) =>
     },
   });
 
-// total   = 누적 포인트 (지금까지 모은 점수, 뽑기를 해도 줄지 않음)
-// current = 현재 포인트 (누적 - 뽑기에 쓴 점수)
+// classes : 반별 누적 포인트 (지금까지 모은 점수, 뽑기를 해도 줄지 않음)
+// students: 개인별 total(누적) / current(현재 = 누적 - 뽑기에 쓴 점수)
+// months  : 개인별 월별 점수
 export default async () => {
   const sql = neon(process.env.DATABASE_URL);
 
@@ -49,7 +50,15 @@ export default async () => {
     };
   });
 
-  return json({ classes, students });
+  // 월별 기부 점수 (한국 시간 기준 달). 뽑기에 쓴 점수와 상관없이 그 달에 모은 점수입니다.
+  const months = await sql`
+    SELECT to_char(created_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM') AS month,
+           class_no, student_no, SUM(points)::int AS points
+    FROM donations
+    GROUP BY 1, class_no, student_no
+  `;
+
+  return json({ classes, students, months });
 };
 
 export const config = { path: "/api/ranking" };
