@@ -1,0 +1,72 @@
+import { neon } from "@neondatabase/serverless";
+import { randomInt } from "node:crypto";
+
+// 뽑기 1회 비용: 항상 10포인트 (포인트가 10점 미만이면 뽑을 수 없음)
+const SPIN_COST = 10;
+
+// 확률(합계 100): 꽝 60 / 4등 20 / 3등 10 / 2등 7 / 1등 3
+function drawPrize() {
+  const r = randomInt(100); // 0~99, 서버에서만 추첨
+  if (r < 60) return "miss";
+  if (r < 80) return "p4";
+  if (r < 90) return "p3";
+  if (r < 97) return "p2";
+  return "p1";
+}
+
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+  });
+
+export default async (req) => {
+  if (req.method !== "POST") return json({ error: "POST만 가능합니다." }, 405);
+
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "잘못된 요청입니다." }, 400);
+  }
+
+  const classNo = Number(body.classNo);
+  const studentNo = Number(body.studentNo);
+  if (!Number.isInteger(classNo) || classNo < 1 || classNo > 4)
+    return json({ error: "반을 확인해 주세요." }, 400);
+  if (!Number.isInteger(studentNo) || studentNo < 1 || studentNo > 30)
+    return json({ error: "번호를 확인해 주세요." }, 400);
+
+  const sql = neon(process.env.DATABASE_URL);
+  const prize = drawPrize();
+
+  // 같은 학생이 동시에 여러 번 눌러도 포인트가 모자라면 저장되지 않도록 한 트랜잭션에서 처리
+  const [, inserted] = await sql.transaction([
+    sql`SELECT pg_advisory_xact_lock(${classNo * 100 + studentNo})`,
+    sql`
+      INSERT INTO spins (class_no, student_no, prize, cost)
+      SELECT ${classNo}, ${studentNo}, ${prize}, ${SPIN_COST}
+      WHERE
+        (SELECT COALESCE(SUM(points), 0) FROM donations
+          WHERE class_no = ${classNo} AND student_no = ${studentNo})
+        -
+        (SELECT COALESCE(SUM(cost), 0) FROM spins
+          WHERE class_no = ${classNo} AND student_no = ${studentNo})
+        >= ${SPIN_COST}
+      RETURNING id
+    `,
+  ]);
+
+  if (inserted.length === 0)
+    return json({ error: "포인트가 부족해요. 페트병을 더 기부해 주세요!" }, 400);
+
+  const [b] = await sql`
+    SELECT
+      (SELECT COALESCE(SUM(points), 0) FROM donations WHERE class_no = ${classNo} AND student_no = ${studentNo})::int AS earned,
+      (SELECT COALESCE(SUM(cost), 0)   FROM spins     WHERE class_no = ${classNo} AND student_no = ${studentNo})::int AS spent
+  `;
+
+  return json({ ok: true, prize, cost: SPIN_COST, balance: b.earned - b.spent });
+};
+
+export const config = { path: "/api/spin" };

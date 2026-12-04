@@ -99,6 +99,85 @@
     background: #e6f6ed; border-radius: 12px; padding: 14px; font-size: 1.1rem;
     line-height: 1.6; color: var(--green-dark);
   }
+
+  /* 기부/뽑기 버튼 줄 */
+  .btn-row { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin: 16px 0 28px; }
+  .btn-row .donate-btn { margin: 0; flex: 1 1 260px; max-width: 420px; }
+  .spin-btn { background: #e8590c; box-shadow: 0 6px 0 #b34508; }
+  .spin-btn:active { box-shadow: 0 3px 0 #b34508; }
+
+  /* 뽑기(룰렛) */
+  .spin-modal { max-width: 460px; }
+  .who-box { text-align: center; padding: 6px 0; }
+  .who-box .big-id { font-size: 2.2rem; font-weight: 800; color: var(--green-dark); margin: 10px 0; }
+  .who-box .warn { background: #fff4e6; border-radius: 12px; padding: 12px; line-height: 1.6; }
+  .roulette { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .wheel-wrap { position: relative; width: min(78vw, 340px); aspect-ratio: 1; flex: none; }
+  .wheel-wrap canvas {
+    width: 100%; height: 100%; border-radius: 50%;
+    transition: transform 5s cubic-bezier(.12, .6, .12, 1);
+    box-shadow: 0 6px 18px rgba(0,0,0,.25);
+  }
+  .pointer {
+    position: absolute; left: 50%; top: -10px; transform: translateX(-50%);
+    width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent;
+    border-top: 26px solid #d6336c; filter: drop-shadow(0 2px 2px rgba(0,0,0,.3)); z-index: 2;
+  }
+  .wheel-hub {
+    position: absolute; left: 50%; top: 50%; width: 16%; aspect-ratio: 1; transform: translate(-50%, -50%);
+    background: #fff; border: 4px solid #d6336c; border-radius: 50%; z-index: 1;
+    display: grid; place-items: center; font-size: 1.3rem;
+  }
+  .spin-side { width: 100%; text-align: center; }
+  .balance { background: #f6faf8; border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+  .balance b { color: var(--green-dark); font-size: 1.3rem; }
+  .legend { list-style: none; margin: 10px 0 0; padding: 0; text-align: left; font-size: .95rem; }
+  .legend li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+  .legend i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+  .legend .pc { margin-left: auto; color: var(--muted); }
+  .spin-result {
+    min-height: 3.2em; margin: 8px 0; font-size: 1.2rem; font-weight: 700; line-height: 1.5;
+  }
+  .spin-result.win { color: #d6336c; }
+  .spin-result.lose { color: var(--muted); }
+  .go-btn {
+    width: 100%; padding: 16px; font-size: 1.3rem; font-weight: 800; color: #fff;
+    background: #e8590c; border: 0; border-radius: 14px; cursor: pointer;
+  }
+  .go-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .check-row { display: flex; gap: 8px; margin-top: 14px; }
+  .check-row button { flex: 1; padding: 16px; font-size: 1.05rem; border-radius: 12px; border: 0; cursor: pointer; }
+
+  /* 태블릿 가로 화면 (가로가 넓을 때) */
+  @media (min-width: 900px) {
+    main { max-width: 1100px; }
+    header h1 { font-size: 2rem; }
+    .modal { max-width: 720px; padding: 26px; }
+    .num-grid { grid-template-columns: repeat(10, 1fr); gap: 8px; }
+    .chip { padding: 12px 18px; font-size: 1.05rem; }
+    .num-grid .chip { padding: 14px 0; }
+    .card h2 { font-size: 1.25rem; }
+    ol.rank li { padding: 11px 6px; font-size: 1.05rem; }
+  }
+  /* 가로 방향이면서 높이가 낮은 태블릿: 룰렛을 왼쪽, 안내를 오른쪽에 배치 */
+  @media (orientation: landscape) and (min-width: 700px) {
+    /* 기부 창: 왼쪽(반·번호) / 오른쪽(종류·개수·버튼) 두 칸으로 나눠 한 화면에 들어오게 */
+    .modal:not(.spin-modal) { max-width: 920px; }
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+    .cols .num-grid { grid-template-columns: repeat(6, 1fr); }
+    .cols .step-label:first-child { margin-top: 0; }
+    .cols .types { grid-template-columns: 1fr; }
+    .spin-modal { max-width: 860px; }
+    .roulette { flex-direction: row; align-items: center; gap: 28px; }
+    .wheel-wrap { width: min(46vh, 380px); }
+    .spin-side { flex: 1; }
+    .modal { max-height: 94vh; }
+  }
+  /* 터치 화면에서 누르기 쉽게 */
+  @media (pointer: coarse) {
+    .chip, .actions button, .qty-row button { min-height: 46px; }
+    .qty-row input { height: 48px; }
+  }
 </style>
 </head>
 <body>
@@ -112,7 +191,10 @@
 </header>
 
 <main>
-  <button class="donate-btn" id="openBtn">🧴 기부하기</button>
+  <div class="btn-row">
+    <button class="donate-btn" id="openBtn">🧴 기부하기</button>
+    <button class="donate-btn spin-btn" id="spinOpenBtn">🎰 뽑기</button>
+  </div>
 
   <div class="grid">
     <section class="card">
@@ -128,6 +210,10 @@
 
 <div class="overlay" id="overlay">
   <div class="modal" id="modal"></div>
+</div>
+
+<div class="overlay" id="spinOverlay">
+  <div class="modal spin-modal" id="spinModal"></div>
 </div>
 
 <script>
@@ -192,6 +278,7 @@ function render() {
 
   m.innerHTML = `
     <h3>기부하기</h3>
+    <div class="cols"><div>
     <div class="step-label">1. 반</div>
     <div class="chips">${[1,2,3,4].map((c) =>
       `<button class="chip ${state.classNo === c ? "sel" : ""}" data-class="${c}">${c}반</button>`).join("")}</div>
@@ -200,6 +287,7 @@ function render() {
     <div class="num-grid">${Array.from({ length: 30 }, (_, i) => i + 1).map((n) =>
       `<button class="chip ${state.studentNo === n ? "sel" : ""}" data-num="${n}">${n}</button>`).join("")}</div>
 
+    </div><div>
     <div class="step-label">3. 종류</div>
     <div class="types">${TYPES.map((t) =>
       `<button class="chip ${state.type === t.key ? "sel" : ""}" data-type="${t.key}">
@@ -220,7 +308,8 @@ function render() {
       <button class="btn-cancel" id="cancelBtn">취소</button>
       <button class="btn-ok" id="submitBtn" ${ready && !state.busy ? "" : "disabled"}>
         ${state.busy ? "저장 중…" : "기부 완료"}</button>
-    </div>`;
+    </div>
+    </div></div>`;
 
   m.querySelectorAll("[data-class]").forEach((b) => b.onclick = () => { state.classNo = +b.dataset.class; render(); });
   m.querySelectorAll("[data-num]").forEach((b) => b.onclick = () => { state.studentNo = +b.dataset.num; render(); });
@@ -304,6 +393,198 @@ function launchConfetti() {
   }
   requestAnimationFrame(frame);
 }
+
+/* ---------- 뽑기(룰렛) ---------- */
+(function () {
+  const q = (id) => document.getElementById(id);
+  const PRIZES = {
+    miss: { rank: "꽝",  item: "다음 기회에", pct: 60, color: "#adb5bd" },
+    p4:   { rank: "4등", item: "오트밀",     pct: 20, color: "#74c0fc" },
+    p3:   { rank: "3등", item: "젤리",       pct: 10, color: "#69db7c" },
+    p2:   { rank: "2등", item: "초콜릿",     pct: 7,  color: "#ffa94d" },
+    p1:   { rank: "1등", item: "자유 간식",   pct: 3,  color: "#ff6b6b" },
+  };
+  // 룰렛 칸의 크기 = 실제 확률 (합계 100). 꽝 6칸(10%씩) + 4등 2칸 + 3등 + 2등(7%) + 1등(3%)
+  const SLICES = ["miss", "p4", "miss", "p3", "miss", "p2", "miss", "p4", "miss", "p1", "miss"]
+    .map((p) => ({ p, pct: p === "p2" ? 7 : p === "p1" ? 3 : 10 }));
+  let acc = 0;
+  SLICES.forEach((sl) => { sl.start = acc * 3.6; acc += sl.pct; sl.end = acc * 3.6; }); // 각도(위쪽 0°, 시계 방향)
+
+  let s;
+  const reset = () => { s = { step: "who", classNo: null, studentNo: null, balance: 0, cost: 10, spinning: false, rot: 0, error: "", loading: false }; };
+
+  function open() { reset(); render(); q("spinOverlay").classList.add("open"); }
+  function close() { if (s.spinning) return; q("spinOverlay").classList.remove("open"); }
+
+  function render() {
+    const m = q("spinModal");
+
+    /* 1단계: 반/번호 선택 */
+    if (s.step === "who") {
+      const ready = s.classNo && s.studentNo;
+      m.innerHTML = `
+        <h3>🎰 뽑기 - 누구인가요?</h3>
+        <div class="step-label">1. 반</div>
+        <div class="chips">${[1,2,3,4].map((c) =>
+          `<button class="chip ${s.classNo === c ? "sel" : ""}" data-class="${c}">${c}반</button>`).join("")}</div>
+        <div class="step-label">2. 번호</div>
+        <div class="num-grid">${Array.from({ length: 30 }, (_, i) => i + 1).map((n) =>
+          `<button class="chip ${s.studentNo === n ? "sel" : ""}" data-num="${n}">${n}</button>`).join("")}</div>
+        <div class="actions">
+          <button class="btn-cancel" id="spCancel">취소</button>
+          <button class="btn-ok" id="spNext" ${ready ? "" : "disabled"}>다음</button>
+        </div>`;
+      m.querySelectorAll("[data-class]").forEach((b) => b.onclick = () => { s.classNo = +b.dataset.class; render(); });
+      m.querySelectorAll("[data-num]").forEach((b) => b.onclick = () => { s.studentNo = +b.dataset.num; render(); });
+      q("spCancel").onclick = close;
+      q("spNext").onclick = () => { s.step = "confirm"; s.error = ""; render(); };
+      return;
+    }
+
+    /* 2단계: 본인 확인 */
+    if (s.step === "confirm") {
+      m.innerHTML = `
+        <div class="who-box">
+          <h3>잠깐! 본인이 맞나요?</h3>
+          <div class="big-id">6학년 ${s.classNo}반 ${s.studentNo}번</div>
+          <div class="warn">⚠️ 다른 친구의 번호로 뽑으면 안 돼요.<br>
+            그 친구의 <b>포인트가 사용돼요!</b><br>정말 <b>내 번호가 맞나요?</b></div>
+          <div class="msg err">${s.error}</div>
+          <div class="check-row">
+            <button class="btn-cancel" id="spNo">아니요, 다시 고를게요</button>
+            <button class="btn-ok" id="spYes" ${s.loading ? "disabled" : ""}>${s.loading ? "확인 중…" : "네, 제가 맞아요"}</button>
+          </div>
+        </div>`;
+      q("spNo").onclick = () => { s.step = "who"; render(); };
+      q("spYes").onclick = confirmMe;
+      return;
+    }
+
+    /* 3단계: 룰렛 */
+    buildWheelView();
+  }
+
+  async function confirmMe() {
+    s.loading = true; s.error = ""; render();
+    try {
+      const res = await fetch(`/api/balance?classNo=${s.classNo}&studentNo=${s.studentNo}`);
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || "포인트를 불러오지 못했어요.");
+      s.balance = d.balance; s.cost = d.cost;
+      s.step = "wheel"; s.loading = false; render();
+    } catch (e) {
+      s.loading = false; s.error = e.message; render();
+    }
+  }
+
+  function drawWheel(canvas) {
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, C = W / 2, R = C - 8;
+    const rad = (deg) => ((deg - 90) * Math.PI) / 180;
+    let missCount = 0;
+    SLICES.forEach((sl) => {
+      let color = PRIZES[sl.p].color;
+      if (sl.p === "miss") { color = missCount % 2 === 0 ? "#adb5bd" : "#ced4da"; missCount++; }
+      ctx.beginPath(); ctx.moveTo(C, C);
+      ctx.arc(C, C, R, rad(sl.start), rad(sl.end));
+      ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 4; ctx.stroke();
+
+      const mid = (sl.start + sl.end) / 2;
+      ctx.save();
+      ctx.translate(C, C);
+      // 왼쪽 절반의 칸은 글자가 거꾸로 보이지 않게 뒤집어서 그림
+      const leftSide = mid > 180;
+      ctx.rotate(rad(mid) + (leftSide ? Math.PI : 0));
+      ctx.textAlign = leftSide ? "left" : "right"; ctx.textBaseline = "middle";
+      ctx.fillStyle = sl.p === "miss" ? "#495057" : "#fff";
+      ctx.font = `800 ${sl.pct < 8 ? 40 : 52}px "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif`;
+      ctx.fillText(PRIZES[sl.p].rank, leftSide ? -(R - 26) : R - 26, 0);
+      ctx.restore();
+    });
+  }
+
+  function buildWheelView() {
+    const m = q("spinModal");
+    m.innerHTML = `
+      <div class="roulette">
+        <div class="wheel-wrap">
+          <div class="pointer"></div>
+          <canvas id="wheelCanvas" width="800" height="800"></canvas>
+          <div class="wheel-hub">🌍</div>
+        </div>
+        <div class="spin-side">
+          <h3>🎰 ${s.classNo}반 ${s.studentNo}번 뽑기</h3>
+          <div class="balance">내 포인트 <b id="spBal"></b>점 · 1회 <b>${s.cost}</b>점</div>
+          <div class="spin-result" id="spRes">룰렛을 돌려 보세요!</div>
+          <button class="go-btn" id="spGo"></button>
+          <ul class="legend">${["p1", "p2", "p3", "p4", "miss"].map((k) =>
+            `<li><i style="background:${PRIZES[k].color}"></i><b>${PRIZES[k].rank}</b> ${PRIZES[k].item}<span class="pc">${PRIZES[k].pct}%</span></li>`).join("")}</ul>
+          <div class="actions"><button class="btn-cancel" id="spClose">닫기</button></div>
+        </div>
+      </div>`;
+    drawWheel(q("wheelCanvas"));
+    q("spGo").onclick = doSpin;
+    q("spClose").onclick = close;
+    updateWheelUI();
+  }
+
+  function updateWheelUI() {
+    q("spBal").textContent = s.balance;
+    const enough = s.balance >= s.cost;
+    q("spGo").disabled = s.spinning || !enough;
+    q("spGo").textContent = s.spinning ? "돌아가는 중…" : enough ? `🎰 돌리기 (-${s.cost}점)` : "포인트가 부족해요";
+    q("spClose").disabled = s.spinning;
+  }
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function doSpin() {
+    if (s.spinning) return;
+    s.spinning = true;
+    const res = q("spRes");
+    res.className = "spin-result"; res.textContent = "두근두근… 🥁";
+    updateWheelUI();
+
+    try {
+      const r = await fetch("/api/spin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ classNo: s.classNo, studentNo: s.studentNo }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "뽑기에 실패했어요.");
+
+      // 서버가 정한 결과 칸에 멈추도록 회전각 계산
+      const cand = SLICES.filter((sl) => sl.p === d.prize);
+      const sl = cand[(Math.random() * cand.length) | 0];
+      const a = sl.start + (sl.end - sl.start) * (0.15 + Math.random() * 0.7);
+      s.rot = s.rot - (s.rot % 360) + 360 * 6 + (360 - a);
+      q("wheelCanvas").style.transform = `rotate(${s.rot}deg)`;
+      await sleep(5300);
+
+      s.balance = d.balance;
+      const p = PRIZES[d.prize];
+      if (d.prize === "miss") {
+        res.className = "spin-result lose";
+        res.innerHTML = "아쉽지만 다음 기회에! 🍀";
+      } else {
+        res.className = "spin-result win";
+        res.innerHTML = `${d.prize === "p1" ? "🏆" : "🎉"} ${p.rank} 당첨!<br>${p.item} 🎁<br><small>선생님께 이 화면을 보여 주세요</small>`;
+        launchConfetti();
+        if (d.prize === "p1") setTimeout(launchConfetti, 700);
+      }
+    } catch (e) {
+      res.className = "spin-result lose";
+      res.textContent = e.message;
+    }
+    s.spinning = false;
+    updateWheelUI();
+  }
+
+  q("spinOpenBtn").onclick = open;
+  q("spinOverlay").onclick = (e) => { if (e.target.id === "spinOverlay") close(); };
+})();
 
 $("openBtn").onclick = openModal;
 $("overlay").onclick = (e) => { if (e.target.id === "overlay") closeModal(); };

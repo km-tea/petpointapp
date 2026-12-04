@@ -85,6 +85,7 @@
               <th>반</th><th>번호</th><th>500ml 이하<br><small>(1점)</small></th>
               <th>500ml~2L<br><small>(2점)</small></th><th>2L 이상<br><small>(3점)</small></th>
               <th>테이크아웃컵<br><small>(1점)</small></th><th>총점</th>
+              <th>뽑기 사용</th><th>남은 점수</th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
@@ -103,11 +104,30 @@
         </table>
       </div>
     </section>
+
+    <section class="card">
+      <h2>🎰 뽑기 기록 <span class="muted" id="spinTitle"></span></h2>
+      <p class="muted" style="margin:-6px 0 12px">당첨 상품을 나눠주면 "지급 완료"에 체크하세요. 잘못된 뽑기는 "취소"하면 사용한 점수가 돌아와요.</p>
+      <label class="muted"><input type="checkbox" id="winOnly" checked> 당첨(꽝 제외)만 보기</label>
+      <div class="table-wrap" style="margin-top:8px">
+        <table>
+          <thead><tr><th>시간</th><th>반</th><th>번호</th><th>결과</th><th>상품</th><th>사용 점수</th><th>지급 완료</th><th>취소</th></tr></thead>
+          <tbody id="spinRows"></tbody>
+        </table>
+      </div>
+    </section>
   </div>
 </main>
 
 <script>
 const LABEL = { small: "500ml 이하", medium: "500ml~2L", large: "2L 이상", cup: "테이크아웃컵" };
+const PRIZE = {
+  miss: { rank: "꽝", item: "다음 기회에" },
+  p4: { rank: "4등", item: "오트밀" },
+  p3: { rank: "3등", item: "젤리" },
+  p2: { rank: "2등", item: "초콜릿" },
+  p1: { rank: "1등", item: "자유 간식" },
+};
 const $ = (id) => document.getElementById(id);
 let code = sessionStorage.getItem("teacherCode") || "";
 let data = null;
@@ -153,10 +173,13 @@ function show() {
 function render() {
   // 4개 반 x 30명 전체 목록 (기록 없으면 0)
   const map = new Map(data.students.map((s) => [`${s.class_no}-${s.student_no}`, s]));
+  const spentMap = new Map(data.spent.map((s) => [`${s.class_no}-${s.student_no}`, s.spent]));
   let list = [];
   for (let c = 1; c <= 4; c++)
     for (let n = 1; n <= 30; n++)
-      list.push(map.get(`${c}-${n}`) || { class_no: c, student_no: n, total: 0, small: 0, medium: 0, large: 0, cup: 0 });
+      list.push({ ...(map.get(`${c}-${n}`) || { class_no: c, student_no: n, total: 0, small: 0, medium: 0, large: 0, cup: 0 }),
+        spent: spentMap.get(`${c}-${n}`) || 0 });
+  list.forEach((s) => { s.left = s.total - s.spent; });
 
   // 반 합계 요약
   const classTotals = [1, 2, 3, 4].map((c) =>
@@ -177,13 +200,14 @@ function render() {
   $("rows").innerHTML = list.map((s) =>
     `<tr class="${s.total === 0 ? "zero" : ""}"><td>${s.class_no}반</td><td>${s.student_no}번</td>
       <td>${s.small}</td><td>${s.medium}</td><td>${s.large}</td><td>${s.cup}</td>
-      <td class="total">${s.total}점</td></tr>`).join("") ||
-    '<tr><td colspan="7" class="muted">표시할 기록이 없어요.</td></tr>';
+      <td class="total">${s.total}점</td><td>${s.spent}점</td><td class="total">${s.left}점</td></tr>`).join("") ||
+    '<tr><td colspan="9" class="muted">표시할 기록이 없어요.</td></tr>';
 
   const sum = (k) => list.reduce((a, s) => a + s[k], 0);
   $("foot").innerHTML =
     `<tr><td colspan="2">합계</td><td>${sum("small")}</td><td>${sum("medium")}</td>
-      <td>${sum("large")}</td><td>${sum("cup")}</td><td>${sum("total")}점</td></tr>`;
+      <td>${sum("large")}</td><td>${sum("cup")}</td><td>${sum("total")}점</td>
+      <td>${sum("spent")}점</td><td>${sum("left")}점</td></tr>`;
 
   // 위에서 고른 반이 최근 기록에도 똑같이 적용됩니다
   const recentList = classFilter ? data.recent.filter((r) => r.class_no === classFilter) : data.recent;
@@ -198,6 +222,60 @@ function render() {
   }).join("") || '<tr><td colspan="7" class="muted">아직 기록이 없어요.</td></tr>';
 
   $("recent").querySelectorAll(".del").forEach((b) => b.onclick = () => cancelRecord(b));
+
+  // 뽑기 기록 (위에서 고른 반 필터 적용)
+  let spinList = classFilter ? data.spins.filter((r) => r.class_no === classFilter) : data.spins;
+  if ($("winOnly").checked) spinList = spinList.filter((r) => r.prize !== "miss");
+  $("spinTitle").textContent = `(${classFilter ? classFilter + "반, " : "전체, "}${spinList.length}건)`;
+
+  $("spinRows").innerHTML = spinList.map((r) => {
+    const t = new Date(r.created_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false,
+      month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    const p = PRIZE[r.prize] || { rank: r.prize, item: "" };
+    const win = r.prize !== "miss";
+    return `<tr><td>${t}</td><td>${r.class_no}반</td><td>${r.student_no}번</td>
+      <td class="${win ? "total" : "muted"}">${p.rank}</td><td>${p.item}</td><td>-${r.cost}</td>
+      <td>${win ? `<input type="checkbox" class="claim" data-id="${r.id}" ${r.claimed ? "checked" : ""}>` : "-"}</td>
+      <td><button class="chip del spin-del" data-id="${r.id}" data-desc="${r.class_no}반 ${r.student_no}번 · ${p.rank} ${p.item} (사용 ${r.cost}점)">취소</button></td></tr>`;
+  }).join("") || '<tr><td colspan="8" class="muted">뽑기 기록이 없어요.</td></tr>';
+
+  $("spinRows").querySelectorAll(".claim").forEach((c) => c.onchange = () => claimSpin(c));
+  $("spinRows").querySelectorAll(".spin-del").forEach((b) => b.onclick = () => cancelSpin(b));
+}
+
+async function adminCall(payload) {
+  const res = await fetch("/api/admin", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code, ...payload }),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || "처리하지 못했어요.");
+  return body;
+}
+
+async function claimSpin(box) {
+  box.disabled = true;
+  try {
+    await adminCall({ action: "claim", id: Number(box.dataset.id), claimed: box.checked });
+    await load(); render();
+  } catch (e) {
+    alert(e.message);
+    box.checked = !box.checked;
+    box.disabled = false;
+  }
+}
+
+async function cancelSpin(btn) {
+  if (!confirm(`이 뽑기 기록을 취소할까요?\n\n${btn.dataset.desc}\n\n취소하면 사용한 점수가 학생에게 돌아가요.`)) return;
+  btn.disabled = true;
+  try {
+    await adminCall({ action: "deleteSpin", id: Number(btn.dataset.id) });
+    await load(); render();
+  } catch (e) {
+    alert(e.message);
+    btn.disabled = false;
+  }
 }
 
 async function cancelRecord(btn) {
@@ -222,6 +300,7 @@ async function cancelRecord(btn) {
 $("loginBtn").onclick = login;
 $("code").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
 $("hideZero").onchange = () => data && render();
+$("winOnly").onchange = () => data && render();
 $("refreshBtn").onclick = async () => { try { await load(); render(); } catch (e) { alert(e.message); } };
 $("logoutBtn").onclick = logout;
 

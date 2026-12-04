@@ -36,6 +36,25 @@ export default async (req) => {
     return json({ ok: true, id });
   }
 
+  // 뽑기 상품 지급 완료 표시 / 해제
+  if (body.action === "claim") {
+    const id = Number(body.id);
+    if (!Number.isInteger(id) || id < 1) return json({ error: "잘못된 기록입니다." }, 400);
+    const claimed = body.claimed === true;
+    const updated = await sql`UPDATE spins SET claimed = ${claimed} WHERE id = ${id} RETURNING id`;
+    if (updated.length === 0) return json({ error: "없는 뽑기 기록이에요." }, 404);
+    return json({ ok: true, id, claimed });
+  }
+
+  // 뽑기 기록 취소(삭제) → 사용했던 포인트가 돌아옵니다
+  if (body.action === "deleteSpin") {
+    const id = Number(body.id);
+    if (!Number.isInteger(id) || id < 1) return json({ error: "잘못된 기록입니다." }, 400);
+    const deleted = await sql`DELETE FROM spins WHERE id = ${id} RETURNING id`;
+    if (deleted.length === 0) return json({ error: "이미 삭제되었거나 없는 기록이에요." }, 404);
+    return json({ ok: true, id });
+  }
+
   // 번호별 유형별 개수와 총점
   const students = await sql`
     SELECT class_no, student_no,
@@ -56,7 +75,22 @@ export default async (req) => {
     LIMIT 200
   `;
 
-  return json({ students, recent });
+  // 번호별 뽑기에 사용한 포인트
+  const spent = await sql`
+    SELECT class_no, student_no, SUM(cost)::int AS spent
+    FROM spins
+    GROUP BY class_no, student_no
+  `;
+
+  // 최근 뽑기 기록 200건
+  const spins = await sql`
+    SELECT id, class_no, student_no, prize, cost, claimed, created_at
+    FROM spins
+    ORDER BY created_at DESC, id DESC
+    LIMIT 200
+  `;
+
+  return json({ students, recent, spent, spins });
 };
 
 export const config = { path: "/api/admin" };
