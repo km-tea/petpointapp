@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <title>페트병 수거함 포인트</title>
 <style>
   :root {
@@ -10,8 +13,11 @@
     --text: #1d2b24; --muted: #6b7c73; --line: #dde8e1; --gold: #f2b01e;
   }
   * { box-sizing: border-box; }
+  /* 귀여운 글꼴(주아). 주아는 굵은 글씨체가 따로 없어서 가짜 굵게 처리를 끕니다. */
+  button, input, select, textarea { font-family: inherit; }
+  body { font-synthesis: none; }
   body {
-    margin: 0; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    margin: 0; font-family: "Jua", "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
     background: var(--bg); color: var(--text);
   }
   nav { display: flex; justify-content: center; gap: 8px; padding: 14px 16px 0; }
@@ -620,7 +626,7 @@ function launchConfetti() {
       ctx.rotate(rad(mid) + (leftSide ? Math.PI : 0));
       ctx.textAlign = leftSide ? "left" : "right"; ctx.textBaseline = "middle";
       ctx.fillStyle = sl.p === "miss" ? "#495057" : "#fff";
-      ctx.font = `800 52px "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif`;
+      ctx.font = `52px "Jua","Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",sans-serif`;
       ctx.fillText(PRIZES[sl.p].rank, leftSide ? -(R - 26) : R - 26, 0);
       ctx.restore();
     });
@@ -646,6 +652,9 @@ function launchConfetti() {
         </div>
       </div>`;
     drawWheel(q("wheelCanvas"));
+    // 글꼴이 아직 안 불러와졌다면, 불러온 뒤 룰렛 글자를 다시 그림
+    if (document.fonts && document.fonts.load)
+      document.fonts.load('52px "Jua"').then(() => { const c = q("wheelCanvas"); if (c) drawWheel(c); }).catch(() => {});
     q("spGo").onclick = doSpin;
     q("spClose").onclick = close;
     updateWheelUI();

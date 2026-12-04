@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <title>교사용 관리 - 페트병 수거함 포인트</title>
 <style>
   :root {
@@ -10,7 +13,10 @@
     --text: #1d2b24; --muted: #6b7c73; --line: #dde8e1;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: var(--bg); color: var(--text); }
+  /* 귀여운 글꼴(주아). 주아는 굵은 글씨체가 따로 없어서 가짜 굵게 처리를 끕니다. */
+  button, input, select, textarea { font-family: inherit; }
+  body { font-synthesis: none; }
+  body { margin: 0; font-family: "Jua", "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: var(--bg); color: var(--text); }
   nav { display: flex; justify-content: center; gap: 8px; padding: 14px 16px 0; }
   nav a {
     padding: 10px 20px; border-radius: 12px 12px 0 0; text-decoration: none;
