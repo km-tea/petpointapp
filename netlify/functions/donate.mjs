@@ -1,7 +1,8 @@
 import { neon } from "@neondatabase/serverless";
 
 // 점수는 반드시 서버에서 계산합니다 (브라우저 값을 믿지 않음)
-const POINTS = { small: 1, medium: 2, large: 3, cup: 1 };
+// small/medium/large: 페트병, cup: 테이크아웃컵, milk_s/milk_l: 우유곽(500ml 이하 / 500ml 이상)
+const POINTS = { small: 1, medium: 2, large: 3, cup: 1, milk_s: 1, milk_l: 2 };
 const MAX_QTY = 100;
 
 const json = (data, status = 200) =>

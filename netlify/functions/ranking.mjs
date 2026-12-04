@@ -9,27 +9,45 @@ const json = (data, status = 200) =>
     },
   });
 
+// total   = 누적 포인트 (지금까지 모은 점수, 뽑기를 해도 줄지 않음)
+// current = 현재 포인트 (누적 - 뽑기에 쓴 점수)
 export default async () => {
   const sql = neon(process.env.DATABASE_URL);
 
-  // 반별 랭킹 (기부 기록이 없는 반도 0점으로 표시)
-  const classes = await sql`
-    SELECT c.class_no,
-           COALESCE(SUM(d.points), 0)::int AS total
-    FROM generate_series(1, 4) AS c(class_no)
-    LEFT JOIN donations d ON d.class_no = c.class_no
-    GROUP BY c.class_no
-    ORDER BY total DESC, c.class_no ASC
-  `;
+  let earned, spent;
+  try {
+    earned = await sql`
+      SELECT class_no, student_no, SUM(points)::int AS total
+      FROM donations GROUP BY class_no, student_no`;
+    spent = await sql`
+      SELECT class_no, student_no, SUM(cost)::int AS spent
+      FROM spins GROUP BY class_no, student_no`;
+  } catch (e) {
+    // spins 테이블이 아직 없어도 누적 랭킹은 보이도록 함
+    if (!/relation "spins" does not exist/i.test(String(e?.message || e))) throw e;
+    earned = earned ?? (await sql`
+      SELECT class_no, student_no, SUM(points)::int AS total
+      FROM donations GROUP BY class_no, student_no`);
+    spent = [];
+  }
 
-  // 개인별 랭킹 TOP 20
-  const students = await sql`
-    SELECT class_no, student_no, SUM(points)::int AS total
-    FROM donations
-    GROUP BY class_no, student_no
-    ORDER BY total DESC, class_no ASC, student_no ASC
-    LIMIT 20
-  `;
+  const spentMap = new Map(spent.map((s) => [`${s.class_no}-${s.student_no}`, s.spent]));
+  const students = earned.map((e) => ({
+    class_no: e.class_no,
+    student_no: e.student_no,
+    total: e.total,
+    current: e.total - (spentMap.get(`${e.class_no}-${e.student_no}`) || 0),
+  }));
+
+  // 반별 합계 (기록이 없는 반도 0점으로 표시)
+  const classes = [1, 2, 3, 4].map((c) => {
+    const mine = students.filter((s) => s.class_no === c);
+    return {
+      class_no: c,
+      total: mine.reduce((a, s) => a + s.total, 0),
+      current: mine.reduce((a, s) => a + s.current, 0),
+    };
+  });
 
   return json({ classes, students });
 };

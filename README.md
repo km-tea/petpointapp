@@ -5,20 +5,22 @@ Neon(Postgres) + Netlify Functions + GitHub 구조입니다.
 ## 구조
 ```
 public/index.html              학생 화면 (기부하기, 뽑기 룰렛, 반/개인 랭킹)
-public/admin.html              교사용 탭 (번호별 점수·남은 점수, 기부 기록 취소, 뽑기 기록·상품 지급 체크)
+public/admin.html              교사용 화면 (점수 현황 / 보상 / 초기화 탭)
 netlify/functions/donate.mjs   기부 저장 API (점수는 서버에서 계산)
-netlify/functions/ranking.mjs  랭킹 조회 API
+netlify/functions/ranking.mjs  랭킹 조회 API (누적 포인트 + 현재 포인트)
 netlify/functions/balance.mjs  내 포인트(모은 점수 - 뽑기에 쓴 점수) 조회 API
 netlify/functions/spin.mjs     뽑기 API (당첨은 서버에서 추첨, 포인트 차감)
 netlify/functions/admin.mjs    교사용 API (코드 확인 후 조회/취소/지급 체크)
 db/schema.sql                  전체 테이블 (donations + spins)
 db/schema_spin_only.sql        뽑기용 테이블(spins)만 추가할 때 사용
+db/migrate_milk.sql            우유곽 추가용 (이미 donations 테이블이 있을 때 한 번 실행)
 netlify.toml, package.json
 ```
 
 ## 배포 순서
-1. **Neon**: SQL Editor에서 `db/schema.sql` 실행
-   (이미 donations 테이블을 만들었다면 `db/schema_spin_only.sql`만 실행해도 됩니다)
+1. **Neon**: SQL Editor에서 아래를 실행
+   - 처음 만드는 경우: `db/schema.sql` 전체
+   - 이미 donations 테이블이 있는 경우: `db/schema_spin_only.sql`(뽑기 테이블, 아직 안 했다면) + `db/migrate_milk.sql`(우유곽 추가, 필수)
 2. **GitHub**: 이 폴더 전체를 저장소에 push
 3. **Netlify**: 저장소 연결 → Site settings → Environment variables
    - `DATABASE_URL` = Neon connection string (필수)
@@ -31,11 +33,23 @@ netlify.toml, package.json
 | 500ml~2L 미만 | 2점 |
 | 2L 이상 | 3점 |
 | 테이크아웃컵 | 1점 |
+| 우유곽 500ml 이하 | 1점 |
+| 우유곽 500ml 이상 | 2점 |
 
 점수 = 유형별 점수 × 개수 (한 번에 최대 100개)
 
 ## 뽑기 규칙
 - 뽑기 1회 = 10점을 사용하며, 포인트가 10점 미만이면 뽑을 수 없습니다. 사용한 점수는 "남은 점수"에서만 빠지고, **반/개인 랭킹 점수는 줄어들지 않습니다.**
-- 확률: 꽝 60% / 4등(오트밀) 20% / 3등(젤리) 10% / 2등(초콜릿) 7% / 1등(자유 간식) 3%
+- 확률(서버에서만 추첨, 학생 화면에는 공개하지 않음): 꽝 70% / 4등(오트밀) 10% / 3등(젤리) 8% / 2등(초콜릿) 7% / 1등(자유 간식) 5%
 - 뽑기 전에 반·번호를 고르고 "본인이 맞나요?"를 한 번 더 확인합니다.
-- 당첨 상품은 교사용 탭 → "뽑기 기록"에서 확인하고, 나눠준 뒤 "지급 완료"에 체크합니다.
+- 4등 이상 당첨은 교사용 화면 → "🎁 보상" 탭에 자동으로 기록됩니다. 상품을 나눠준 뒤 "지급 완료"에 체크하고, 미지급만 따로 볼 수 있습니다.
+
+## 랭킹 (학생 화면에서 버튼으로 전환)
+- **누적 포인트 랭킹**: 지금까지 모은 점수. 뽑기를 해도 줄어들지 않습니다.
+- **현재 포인트 랭킹**: 누적 점수 - 뽑기에 쓴 점수. 뽑기를 하면 줄어듭니다.
+- 반별 랭킹과 개인별 TOP 20 모두 두 가지로 볼 수 있습니다.
+
+## 전체 초기화 (교사용 → ⚙️ 초기화 탭)
+- 모든 기부 기록, 뽑기·보상 기록이 삭제되고 되돌릴 수 없습니다.
+- 먼저 "번호별 점수 내려받기(CSV)"로 백업하는 것을 권장합니다.
+- 실수 방지를 위해 "초기화" 글자를 직접 입력해야 버튼이 켜지고, 한 번 더 확인 창이 뜹니다.

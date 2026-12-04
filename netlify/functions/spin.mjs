@@ -4,13 +4,13 @@ import { randomInt } from "node:crypto";
 // 뽑기 1회 비용: 항상 10포인트 (포인트가 10점 미만이면 뽑을 수 없음)
 const SPIN_COST = 10;
 
-// 확률(합계 100): 꽝 60 / 4등 20 / 3등 10 / 2등 7 / 1등 3
+// 확률(합계 100): 꽝 70 / 4등 10 / 3등 8 / 2등 7 / 1등 5  (학생 화면에는 공개하지 않음)
 function drawPrize() {
   const r = randomInt(100); // 0~99, 서버에서만 추첨
-  if (r < 60) return "miss";
+  if (r < 70) return "miss";
   if (r < 80) return "p4";
-  if (r < 90) return "p3";
-  if (r < 97) return "p2";
+  if (r < 88) return "p3";
+  if (r < 95) return "p2";
   return "p1";
 }
 

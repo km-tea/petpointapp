@@ -31,6 +31,13 @@
     box-shadow: 0 6px 0 var(--green-dark);
   }
   .donate-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 var(--green-dark); }
+  .rank-tabs { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .rtab {
+    padding: 12px 22px; border: 2px solid var(--line); background: #fff; border-radius: 12px;
+    font-size: 1.05rem; font-weight: 700; color: var(--muted); cursor: pointer;
+  }
+  .rtab.sel { border-color: var(--green); background: #e6f6ed; color: var(--green-dark); }
+  .rank-note { text-align: center; color: var(--muted); margin: 6px 0 14px; font-size: .95rem; }
   .grid { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
   @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
@@ -166,7 +173,8 @@
     .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
     .cols .num-grid { grid-template-columns: repeat(6, 1fr); }
     .cols .step-label:first-child { margin-top: 0; }
-    .cols .types { grid-template-columns: 1fr; }
+    .cols .types { grid-template-columns: 1fr 1fr; }
+    .cols .types .chip { padding: 10px 12px; font-size: .98rem; }
     .spin-modal { max-width: 860px; }
     .roulette { flex-direction: row; align-items: center; gap: 28px; }
     .wheel-wrap { width: min(46vh, 380px); }
@@ -187,7 +195,7 @@
 </nav>
 <header>
   <h1>♻️ 페트병 수거함 포인트</h1>
-  <p>6학년 · 페트병을 기부하고 우리 반을 1등으로!</p>
+  <p>6학년 · 페트병과 우유곽을 기부하고 우리 반을 1등으로!</p>
 </header>
 
 <main>
@@ -195,6 +203,12 @@
     <button class="donate-btn" id="openBtn">🧴 기부하기</button>
     <button class="donate-btn spin-btn" id="spinOpenBtn">🎰 뽑기</button>
   </div>
+
+  <div class="rank-tabs">
+    <button class="rtab sel" id="rtabTotal">🏆 누적 포인트 랭킹</button>
+    <button class="rtab" id="rtabCurrent">💰 현재 포인트 랭킹</button>
+  </div>
+  <p class="rank-note" id="rankNote"></p>
 
   <div class="grid">
     <section class="card">
@@ -218,10 +232,12 @@
 
 <script>
 const TYPES = [
-  { key: "small",  label: "500ml 이하",   pts: 1 },
-  { key: "medium", label: "500ml~2L 미만", pts: 2 },
-  { key: "large",  label: "2L 이상",      pts: 3 },
-  { key: "cup",    label: "테이크아웃컵",  pts: 1 },
+  { key: "small",  label: "🧴 페트병 500ml 이하",    pts: 1 },
+  { key: "medium", label: "🧴 페트병 500ml~2L 미만", pts: 2 },
+  { key: "large",  label: "🧴 페트병 2L 이상",       pts: 3 },
+  { key: "cup",    label: "🥤 테이크아웃컵",          pts: 1 },
+  { key: "milk_s", label: "🥛 우유곽 500ml 이하",    pts: 1 },
+  { key: "milk_l", label: "🥛 우유곽 500ml 이상",    pts: 2 },
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -232,20 +248,41 @@ function resetState() {
 }
 
 /* ---------- 랭킹 ---------- */
+let rankData = null;
+let rankMode = "total"; // total = 누적 포인트, current = 현재 포인트
+
 async function loadRanking() {
   try {
     const res = await fetch("/api/ranking");
     if (!res.ok) throw new Error();
-    const { classes, students } = await res.json();
-
-    $("classRank").innerHTML = classes.map((c, i) => rankRow(i, `6학년 ${c.class_no}반`, c.total)).join("");
-    $("studentRank").innerHTML = students.length
-      ? students.map((s, i) => rankRow(i, `${s.class_no}반 ${s.student_no}번`, s.total)).join("")
-      : '<li class="empty">아직 기부 기록이 없어요.<br>첫 번째 주인공이 되어 보세요!</li>';
+    rankData = await res.json();
+    renderRanking();
   } catch {
     $("classRank").innerHTML = $("studentRank").innerHTML =
       '<li class="empty">랭킹을 불러오지 못했어요.</li>';
   }
+}
+
+function renderRanking() {
+  if (!rankData) return;
+  const k = rankMode;
+  $("rtabTotal").classList.toggle("sel", k === "total");
+  $("rtabCurrent").classList.toggle("sel", k === "current");
+  $("rankNote").textContent = k === "total"
+    ? "지금까지 모은 점수예요. 뽑기를 해도 줄어들지 않아요."
+    : "모은 점수에서 뽑기에 쓴 점수를 뺀, 지금 가지고 있는 점수예요.";
+
+  // 점수가 같으면 반·번호 순
+  const classes = [...rankData.classes].sort((a, b) => b[k] - a[k] || a.class_no - b.class_no);
+  $("classRank").innerHTML = classes.map((c, i) => rankRow(i, `6학년 ${c.class_no}반`, c[k])).join("");
+
+  const students = rankData.students
+    .filter((s) => s.total > 0)
+    .sort((a, b) => b[k] - a[k] || a.class_no - b.class_no || a.student_no - b.student_no)
+    .slice(0, 20);
+  $("studentRank").innerHTML = students.length
+    ? students.map((s, i) => rankRow(i, `${s.class_no}반 ${s.student_no}번`, s[k])).join("")
+    : '<li class="empty">아직 기부 기록이 없어요.<br>첫 번째 주인공이 되어 보세요!</li>';
 }
 
 function rankRow(i, name, pts) {
@@ -398,15 +435,16 @@ function launchConfetti() {
 (function () {
   const q = (id) => document.getElementById(id);
   const PRIZES = {
-    miss: { rank: "꽝",  item: "다음 기회에", pct: 60, color: "#adb5bd" },
-    p4:   { rank: "4등", item: "오트밀",     pct: 20, color: "#74c0fc" },
-    p3:   { rank: "3등", item: "젤리",       pct: 10, color: "#69db7c" },
-    p2:   { rank: "2등", item: "초콜릿",     pct: 7,  color: "#ffa94d" },
-    p1:   { rank: "1등", item: "자유 간식",   pct: 3,  color: "#ff6b6b" },
+    miss: { rank: "꽝",  item: "다음 기회에", color: "#adb5bd" },
+    p4:   { rank: "4등", item: "오트밀",     color: "#74c0fc" },
+    p3:   { rank: "3등", item: "젤리",       color: "#69db7c" },
+    p2:   { rank: "2등", item: "초콜릿",     color: "#ffa94d" },
+    p1:   { rank: "1등", item: "자유 간식",   color: "#ff6b6b" },
   };
-  // 룰렛 칸의 크기 = 실제 확률 (합계 100). 꽝 6칸(10%씩) + 4등 2칸 + 3등 + 2등(7%) + 1등(3%)
-  const SLICES = ["miss", "p4", "miss", "p3", "miss", "p2", "miss", "p4", "miss", "p1", "miss"]
-    .map((p) => ({ p, pct: p === "p2" ? 7 : p === "p1" ? 3 : 10 }));
+  // 룰렛은 같은 크기의 10칸으로 그립니다. 칸 배치는 모양일 뿐이고
+  // 실제 확률은 서버(spin.mjs)에서만 정해지므로 학생은 확률을 알 수 없습니다.
+  const SLICES = ["miss", "p4", "miss", "p3", "miss", "p2", "miss", "p4", "miss", "p1"]
+    .map((p) => ({ p, pct: 10 }));
   let acc = 0;
   SLICES.forEach((sl) => { sl.start = acc * 3.6; acc += sl.pct; sl.end = acc * 3.6; }); // 각도(위쪽 0°, 시계 방향)
 
@@ -414,7 +452,7 @@ function launchConfetti() {
   const reset = () => { s = { step: "who", classNo: null, studentNo: null, balance: 0, cost: 10, spinning: false, rot: 0, error: "", loading: false }; };
 
   function open() { reset(); render(); q("spinOverlay").classList.add("open"); }
-  function close() { if (s.spinning) return; q("spinOverlay").classList.remove("open"); }
+  function close() { if (s.spinning) return; q("spinOverlay").classList.remove("open"); loadRanking(); }
 
   function render() {
     const m = q("spinModal");
@@ -498,7 +536,7 @@ function launchConfetti() {
       ctx.rotate(rad(mid) + (leftSide ? Math.PI : 0));
       ctx.textAlign = leftSide ? "left" : "right"; ctx.textBaseline = "middle";
       ctx.fillStyle = sl.p === "miss" ? "#495057" : "#fff";
-      ctx.font = `800 ${sl.pct < 8 ? 40 : 52}px "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif`;
+      ctx.font = `800 52px "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif`;
       ctx.fillText(PRIZES[sl.p].rank, leftSide ? -(R - 26) : R - 26, 0);
       ctx.restore();
     });
@@ -519,7 +557,7 @@ function launchConfetti() {
           <div class="spin-result" id="spRes">룰렛을 돌려 보세요!</div>
           <button class="go-btn" id="spGo"></button>
           <ul class="legend">${["p1", "p2", "p3", "p4", "miss"].map((k) =>
-            `<li><i style="background:${PRIZES[k].color}"></i><b>${PRIZES[k].rank}</b> ${PRIZES[k].item}<span class="pc">${PRIZES[k].pct}%</span></li>`).join("")}</ul>
+            `<li><i style="background:${PRIZES[k].color}"></i><b>${PRIZES[k].rank}</b> ${PRIZES[k].item}</li>`).join("")}</ul>
           <div class="actions"><button class="btn-cancel" id="spClose">닫기</button></div>
         </div>
       </div>`;
@@ -586,6 +624,8 @@ function launchConfetti() {
   q("spinOverlay").onclick = (e) => { if (e.target.id === "spinOverlay") close(); };
 })();
 
+$("rtabTotal").onclick = () => { rankMode = "total"; renderRanking(); };
+$("rtabCurrent").onclick = () => { rankMode = "current"; renderRanking(); };
 $("openBtn").onclick = openModal;
 $("overlay").onclick = (e) => { if (e.target.id === "overlay") closeModal(); };
 

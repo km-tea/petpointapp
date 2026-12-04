@@ -17,7 +17,7 @@
     color: var(--muted); background: #e3eee7; font-weight: 700;
   }
   nav a.active { background: #fff; color: var(--green-dark); }
-  main { max-width: 900px; margin: 0 auto; padding: 16px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
   h1 { font-size: 1.4rem; margin: 8px 0 12px; }
   h2 { font-size: 1.1rem; margin: 0 0 12px; }
@@ -47,6 +47,12 @@
   .hidden { display: none; }
   .chip.del { padding: 4px 10px; color: #c0392b; border-color: #f0c9c4; }
   .chip.del:disabled { opacity: .4; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .tabs .spacer { flex: 1; }
+  .tab { padding: 12px 22px; border: 2px solid var(--line); background: #fff; border-radius: 12px; font-size: 1.05rem; font-weight: 700; color: var(--muted); cursor: pointer; }
+  .tab.sel { border-color: var(--green); background: #e6f6ed; color: var(--green-dark); }
+  .tab .badge { color: #d6336c; }
+  .card.danger { border-color: #f0c9c4; background: #fff8f7; }
 </style>
 </head>
 <body>
@@ -67,7 +73,16 @@
 
   <!-- 관리 화면 -->
   <div id="adminBox" class="hidden">
-    <h1>📋 번호별 점수 현황</h1>
+    <div class="tabs">
+      <button class="tab sel" id="tabScoreBtn">📋 점수 현황</button>
+      <button class="tab" id="tabRewardBtn">🎁 보상 <span class="badge" id="rewardBadge"></span></button>
+      <button class="tab" id="tabResetBtn">⚙️ 초기화</button>
+      <span class="spacer"></span>
+      <button class="chip" id="refreshBtn">🔄 새로고침</button>
+      <button class="chip" id="logoutBtn">로그아웃</button>
+    </div>
+
+    <div id="tabScore">
 
     <section class="card">
       <div class="summary" id="summary"></div>
@@ -75,17 +90,17 @@
         <span id="classChips"></span>
         <span class="spacer"></span>
         <label><input type="checkbox" id="hideZero"> 기록 없는 번호 숨기기</label>
-        <button class="chip" id="refreshBtn">🔄 새로고침</button>
-        <button class="chip" id="logoutBtn">로그아웃</button>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>반</th><th>번호</th><th>500ml 이하<br><small>(1점)</small></th>
-              <th>500ml~2L<br><small>(2점)</small></th><th>2L 이상<br><small>(3점)</small></th>
-              <th>테이크아웃컵<br><small>(1점)</small></th><th>총점</th>
-              <th>뽑기 사용</th><th>남은 점수</th>
+              <th>반</th><th>번호</th><th>페트병<br>500ml 이하<br><small>(1점)</small></th>
+              <th>페트병<br>500ml~2L<br><small>(2점)</small></th><th>페트병<br>2L 이상<br><small>(3점)</small></th>
+              <th>테이크아웃컵<br><small>(1점)</small></th>
+              <th>우유곽<br>500ml 이하<br><small>(1점)</small></th><th>우유곽<br>500ml 이상<br><small>(2점)</small></th>
+              <th>누적 점수</th>
+              <th>뽑기 사용</th><th>현재 점수</th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
@@ -105,22 +120,58 @@
       </div>
     </section>
 
-    <section class="card">
-      <h2>🎰 뽑기 기록 <span class="muted" id="spinTitle"></span></h2>
-      <p class="muted" style="margin:-6px 0 12px">당첨 상품을 나눠주면 "지급 완료"에 체크하세요. 잘못된 뽑기는 "취소"하면 사용한 점수가 돌아와요.</p>
-      <label class="muted"><input type="checkbox" id="winOnly" checked> 당첨(꽝 제외)만 보기</label>
-      <div class="table-wrap" style="margin-top:8px">
-        <table>
-          <thead><tr><th>시간</th><th>반</th><th>번호</th><th>결과</th><th>상품</th><th>사용 점수</th><th>지급 완료</th><th>취소</th></tr></thead>
-          <tbody id="spinRows"></tbody>
-        </table>
-      </div>
-    </section>
+    </div><!-- /tabScore -->
+
+    <div id="tabReset" class="hidden">
+      <section class="card">
+        <h2>💾 1. 먼저 백업하기 (권장)</h2>
+        <p class="muted" style="margin:-6px 0 12px">초기화하면 모든 기록이 사라지고 되돌릴 수 없어요. 지금까지의 번호별 점수를 엑셀로 열 수 있는 파일(CSV)로 저장해 두세요.</p>
+        <button class="chip" id="backupBtn">⬇️ 번호별 점수 내려받기 (CSV)</button>
+      </section>
+
+      <section class="card danger">
+        <h2>🗑️ 2. 전체 점수 초기화</h2>
+        <p style="margin:-6px 0 12px">아래 <b>모든 기록이 삭제</b>돼요. 되돌릴 수 없어요.</p>
+        <ul class="muted" style="margin:0 0 12px;padding-left:20px;line-height:1.7">
+          <li>모든 기부 기록 (페트병, 테이크아웃컵, 우유곽)</li>
+          <li>모든 뽑기·보상 기록 (지급 완료 체크 포함)</li>
+          <li>반별·개인별 랭킹 (누적/현재 모두 0점으로 돌아가요)</li>
+        </ul>
+        <p>실행하려면 아래 칸에 <b>초기화</b> 라고 입력하세요.</p>
+        <div class="toolbar">
+          <input id="resetConfirm" autocomplete="off" placeholder="초기화" style="padding:12px;font-size:1.1rem;border:2px solid var(--line);border-radius:10px;width:160px;text-align:center">
+          <button class="chip del" id="resetBtn" disabled style="padding:12px 18px;font-size:1rem">전체 초기화 실행</button>
+        </div>
+        <div class="err" id="resetMsg"></div>
+      </section>
+    </div>
+
+    <div id="tabReward" class="hidden">
+      <section class="card">
+        <h2>🎁 보상 기록 <span class="muted">(뽑기 4등 이상 당첨)</span></h2>
+        <p class="muted" style="margin:-6px 0 12px">당첨되면 이곳에 자동으로 기록돼요. 상품을 나눠준 뒤 "지급 완료"에 체크하세요. 잘못된 뽑기는 "취소"하면 사용한 점수가 돌아와요.</p>
+        <div class="summary" id="rewardSummary"></div>
+        <div class="toolbar">
+          <span id="rewardChips"></span>
+          <span class="spacer"></span>
+          <label><input type="checkbox" id="unclaimedOnly"> 미지급만 보기</label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>시간</th><th>반</th><th>번호</th><th>등수</th><th>상품</th><th>지급 완료</th><th>취소</th></tr></thead>
+            <tbody id="rewardRows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   </div>
 </main>
 
 <script>
-const LABEL = { small: "500ml 이하", medium: "500ml~2L", large: "2L 이상", cup: "테이크아웃컵" };
+const LABEL = {
+  small: "페트병 500ml 이하", medium: "페트병 500ml~2L", large: "페트병 2L 이상", cup: "테이크아웃컵",
+  milk_s: "우유곽 500ml 이하", milk_l: "우유곽 500ml 이상",
+};
 const PRIZE = {
   miss: { rank: "꽝", item: "다음 기회에" },
   p4: { rank: "4등", item: "오트밀" },
@@ -177,7 +228,7 @@ function render() {
   let list = [];
   for (let c = 1; c <= 4; c++)
     for (let n = 1; n <= 30; n++)
-      list.push({ ...(map.get(`${c}-${n}`) || { class_no: c, student_no: n, total: 0, small: 0, medium: 0, large: 0, cup: 0 }),
+      list.push({ ...(map.get(`${c}-${n}`) || { class_no: c, student_no: n, total: 0, small: 0, medium: 0, large: 0, cup: 0, milk_s: 0, milk_l: 0 }),
         spent: spentMap.get(`${c}-${n}`) || 0 });
   list.forEach((s) => { s.left = s.total - s.spent; });
 
@@ -188,25 +239,27 @@ function render() {
     `<div>전체<b>${classTotals.reduce((a, b) => a + b, 0)}점</b></div>` +
     classTotals.map((t, i) => `<div>${i + 1}반<b>${t}점</b></div>`).join("");
 
-  // 반 필터 칩
-  $("classChips").innerHTML = [0, 1, 2, 3, 4].map((c) =>
-    `<button class="chip ${classFilter === c ? "sel" : ""}" data-c="${c}">${c === 0 ? "전체" : c + "반"}</button>`).join(" ");
-  $("classChips").querySelectorAll("button").forEach((b) =>
-    b.onclick = () => { classFilter = +b.dataset.c; render(); });
+  // 반 필터 칩 (점수 탭과 보상 탭이 같은 선택을 공유)
+  ["classChips", "rewardChips"].forEach((id) => {
+    $(id).innerHTML = [0, 1, 2, 3, 4].map((c) =>
+      `<button class="chip ${classFilter === c ? "sel" : ""}" data-c="${c}">${c === 0 ? "전체" : c + "반"}</button>`).join(" ");
+    $(id).querySelectorAll("button").forEach((b) =>
+      b.onclick = () => { classFilter = +b.dataset.c; render(); });
+  });
 
   if (classFilter) list = list.filter((s) => s.class_no === classFilter);
   if ($("hideZero").checked) list = list.filter((s) => s.total > 0);
 
   $("rows").innerHTML = list.map((s) =>
     `<tr class="${s.total === 0 ? "zero" : ""}"><td>${s.class_no}반</td><td>${s.student_no}번</td>
-      <td>${s.small}</td><td>${s.medium}</td><td>${s.large}</td><td>${s.cup}</td>
+      <td>${s.small}</td><td>${s.medium}</td><td>${s.large}</td><td>${s.cup}</td><td>${s.milk_s}</td><td>${s.milk_l}</td>
       <td class="total">${s.total}점</td><td>${s.spent}점</td><td class="total">${s.left}점</td></tr>`).join("") ||
-    '<tr><td colspan="9" class="muted">표시할 기록이 없어요.</td></tr>';
+    '<tr><td colspan="11" class="muted">표시할 기록이 없어요.</td></tr>';
 
   const sum = (k) => list.reduce((a, s) => a + s[k], 0);
   $("foot").innerHTML =
     `<tr><td colspan="2">합계</td><td>${sum("small")}</td><td>${sum("medium")}</td>
-      <td>${sum("large")}</td><td>${sum("cup")}</td><td>${sum("total")}점</td>
+      <td>${sum("large")}</td><td>${sum("cup")}</td><td>${sum("milk_s")}</td><td>${sum("milk_l")}</td><td>${sum("total")}점</td>
       <td>${sum("spent")}점</td><td>${sum("left")}점</td></tr>`;
 
   // 위에서 고른 반이 최근 기록에도 똑같이 적용됩니다
@@ -223,24 +276,78 @@ function render() {
 
   $("recent").querySelectorAll(".del").forEach((b) => b.onclick = () => cancelRecord(b));
 
-  // 뽑기 기록 (위에서 고른 반 필터 적용)
-  let spinList = classFilter ? data.spins.filter((r) => r.class_no === classFilter) : data.spins;
-  if ($("winOnly").checked) spinList = spinList.filter((r) => r.prize !== "miss");
-  $("spinTitle").textContent = `(${classFilter ? classFilter + "반, " : "전체, "}${spinList.length}건)`;
+  renderRewards();
+}
 
-  $("spinRows").innerHTML = spinList.map((r) => {
+// 보상 탭: 뽑기 4등 이상 당첨 기록 (반 선택 적용)
+function renderRewards() {
+  const wins = classFilter ? data.rewards.filter((r) => r.class_no === classFilter) : data.rewards;
+  const unclaimedAll = data.rewards.filter((r) => !r.claimed).length;
+  $("rewardBadge").textContent = unclaimedAll ? `(미지급 ${unclaimedAll})` : "";
+
+  $("rewardSummary").innerHTML =
+    `<div>당첨<b>${wins.length}건</b></div>` +
+    `<div>미지급<b>${wins.filter((w) => !w.claimed).length}건</b></div>` +
+    ["p1", "p2", "p3", "p4"].map((k) =>
+      `<div>${PRIZE[k].rank} ${PRIZE[k].item}<b>${wins.filter((w) => w.prize === k).length}개</b></div>`).join("");
+
+  const list = $("unclaimedOnly").checked ? wins.filter((w) => !w.claimed) : wins;
+  $("rewardRows").innerHTML = list.map((r) => {
     const t = new Date(r.created_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false,
       month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
     const p = PRIZE[r.prize] || { rank: r.prize, item: "" };
-    const win = r.prize !== "miss";
     return `<tr><td>${t}</td><td>${r.class_no}반</td><td>${r.student_no}번</td>
-      <td class="${win ? "total" : "muted"}">${p.rank}</td><td>${p.item}</td><td>-${r.cost}</td>
-      <td>${win ? `<input type="checkbox" class="claim" data-id="${r.id}" ${r.claimed ? "checked" : ""}>` : "-"}</td>
+      <td class="total">${p.rank}</td><td>${p.item}</td>
+      <td><input type="checkbox" class="claim" data-id="${r.id}" ${r.claimed ? "checked" : ""}></td>
       <td><button class="chip del spin-del" data-id="${r.id}" data-desc="${r.class_no}반 ${r.student_no}번 · ${p.rank} ${p.item} (사용 ${r.cost}점)">취소</button></td></tr>`;
-  }).join("") || '<tr><td colspan="8" class="muted">뽑기 기록이 없어요.</td></tr>';
+  }).join("") || '<tr><td colspan="7" class="muted">아직 당첨 기록이 없어요.</td></tr>';
 
-  $("spinRows").querySelectorAll(".claim").forEach((c) => c.onchange = () => claimSpin(c));
-  $("spinRows").querySelectorAll(".spin-del").forEach((b) => b.onclick = () => cancelSpin(b));
+  $("rewardRows").querySelectorAll(".claim").forEach((c) => c.onchange = () => claimSpin(c));
+  $("rewardRows").querySelectorAll(".spin-del").forEach((b) => b.onclick = () => cancelSpin(b));
+}
+
+function setTab(tab) {
+  $("tabScore").classList.toggle("hidden", tab !== "score");
+  $("tabReward").classList.toggle("hidden", tab !== "reward");
+  $("tabReset").classList.toggle("hidden", tab !== "reset");
+  $("tabScoreBtn").classList.toggle("sel", tab === "score");
+  $("tabRewardBtn").classList.toggle("sel", tab === "reward");
+  $("tabResetBtn").classList.toggle("sel", tab === "reset");
+}
+
+// 번호별 점수 백업(CSV). 엑셀에서 한글이 깨지지 않도록 BOM을 붙입니다.
+function backupCsv() {
+  const map = new Map(data.students.map((s) => [`${s.class_no}-${s.student_no}`, s]));
+  const spentMap = new Map(data.spent.map((s) => [`${s.class_no}-${s.student_no}`, s.spent]));
+  const rows = [["반", "번호", "페트병 500ml 이하", "페트병 500ml~2L", "페트병 2L 이상", "테이크아웃컵", "우유곽 500ml 이하", "우유곽 500ml 이상", "누적 점수", "뽑기 사용", "현재 점수"]];
+  for (let c = 1; c <= 4; c++)
+    for (let n = 1; n <= 30; n++) {
+      const s = map.get(`${c}-${n}`) || {};
+      const spent = spentMap.get(`${c}-${n}`) || 0;
+      const total = s.total || 0;
+      rows.push([c, n, s.small || 0, s.medium || 0, s.large || 0, s.cup || 0, s.milk_s || 0, s.milk_l || 0, total, spent, total - spent]);
+    }
+  const csv = "﻿" + rows.map((r) => r.join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const d = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  a.download = `점수백업_${d}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+async function doReset() {
+  if (!confirm("정말 모든 기록을 삭제할까요?\n\n기부 기록, 뽑기·보상 기록, 랭킹이 전부 0으로 돌아가고 되돌릴 수 없어요.")) return;
+  $("resetBtn").disabled = true; $("resetMsg").textContent = "";
+  try {
+    await adminCall({ action: "reset", confirm: $("resetConfirm").value.trim() });
+    $("resetConfirm").value = "";
+    await load(); render();
+    setTab("score");
+    alert("전체 초기화가 끝났어요. 모든 점수가 0점이에요.");
+  } catch (e) {
+    $("resetMsg").textContent = e.message;
+    $("resetBtn").disabled = $("resetConfirm").value.trim() !== "초기화";
+  }
 }
 
 async function adminCall(payload) {
@@ -300,7 +407,13 @@ async function cancelRecord(btn) {
 $("loginBtn").onclick = login;
 $("code").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
 $("hideZero").onchange = () => data && render();
-$("winOnly").onchange = () => data && render();
+$("unclaimedOnly").onchange = () => data && render();
+$("tabScoreBtn").onclick = () => setTab("score");
+$("tabRewardBtn").onclick = () => setTab("reward");
+$("tabResetBtn").onclick = () => setTab("reset");
+$("backupBtn").onclick = backupCsv;
+$("resetConfirm").oninput = () => { $("resetBtn").disabled = $("resetConfirm").value.trim() !== "초기화"; };
+$("resetBtn").onclick = doReset;
 $("refreshBtn").onclick = async () => { try { await load(); render(); } catch (e) { alert(e.message); } };
 $("logoutBtn").onclick = logout;
 
