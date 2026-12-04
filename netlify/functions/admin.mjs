@@ -48,12 +48,12 @@ export default async (req) => {
     GROUP BY class_no, student_no
   `;
 
-  // 최근 기부 기록 50건
+  // 최근 기부 기록 200건
   const recent = await sql`
     SELECT id, class_no, student_no, bottle_type, qty, points, created_at
     FROM donations
     ORDER BY created_at DESC, id DESC
-    LIMIT 50
+    LIMIT 200
   `;
 
   return json({ students, recent });

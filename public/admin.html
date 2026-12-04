@@ -94,7 +94,7 @@
     </section>
 
     <section class="card">
-      <h2>🕒 최근 기부 기록 (최근 50건)</h2>
+      <h2>🕒 최근 기부 기록 <span class="muted" id="recentTitle"></span></h2>
       <p class="muted" style="margin:-6px 0 12px">잘못 입력된 기록은 "취소"를 눌러 삭제하면 점수와 랭킹에서 바로 빠져요.</p>
       <div class="table-wrap">
         <table>
@@ -185,7 +185,11 @@ function render() {
     `<tr><td colspan="2">합계</td><td>${sum("small")}</td><td>${sum("medium")}</td>
       <td>${sum("large")}</td><td>${sum("cup")}</td><td>${sum("total")}점</td></tr>`;
 
-  $("recent").innerHTML = data.recent.map((r) => {
+  // 위에서 고른 반이 최근 기록에도 똑같이 적용됩니다
+  const recentList = classFilter ? data.recent.filter((r) => r.class_no === classFilter) : data.recent;
+  $("recentTitle").textContent = `(${classFilter ? classFilter + "반, " : "전체, "}최근 ${recentList.length}건)`;
+
+  $("recent").innerHTML = recentList.map((r) => {
     const t = new Date(r.created_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false,
       month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
     return `<tr><td>${t}</td><td>${r.class_no}반</td><td>${r.student_no}번</td>
