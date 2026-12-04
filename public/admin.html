@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>교사용 관리 - 페트병 수거함 포인트</title>
+<style>
+  :root {
+    --green: #1f9d63; --green-dark: #167a4c; --bg: #f2f8f4; --card: #fff;
+    --text: #1d2b24; --muted: #6b7c73; --line: #dde8e1;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: var(--bg); color: var(--text); }
+  nav { display: flex; justify-content: center; gap: 8px; padding: 14px 16px 0; }
+  nav a {
+    padding: 10px 20px; border-radius: 12px 12px 0 0; text-decoration: none;
+    color: var(--muted); background: #e3eee7; font-weight: 700;
+  }
+  nav a.active { background: #fff; color: var(--green-dark); }
+  main { max-width: 900px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+  h1 { font-size: 1.4rem; margin: 8px 0 12px; }
+  h2 { font-size: 1.1rem; margin: 0 0 12px; }
+  .login { max-width: 360px; margin: 40px auto; text-align: center; }
+  .login input {
+    width: 100%; padding: 14px; font-size: 1.4rem; text-align: center; letter-spacing: .4em;
+    border: 2px solid var(--line); border-radius: 12px; margin: 12px 0;
+  }
+  button.primary { width: 100%; padding: 14px; font-size: 1rem; font-weight: 700; color: #fff; background: var(--green); border: 0; border-radius: 12px; cursor: pointer; }
+  .err { color: #c0392b; min-height: 1.3em; margin-top: 8px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .chip { padding: 8px 14px; border: 2px solid var(--line); background: #fff; border-radius: 10px; cursor: pointer; font-size: .95rem; }
+  .chip.sel { border-color: var(--green); background: #e6f6ed; font-weight: 700; }
+  .toolbar .spacer { flex: 1; }
+  .toolbar label { color: var(--muted); font-size: .9rem; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; white-space: nowrap; }
+  th, td { padding: 8px 10px; text-align: center; border-bottom: 1px solid var(--line); }
+  th { background: #f6faf8; position: sticky; top: 0; }
+  td.total { font-weight: 700; color: var(--green-dark); }
+  tr.zero td { color: #aab6af; }
+  tfoot td { font-weight: 700; background: #f6faf8; }
+  .summary { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .summary div { flex: 1; min-width: 110px; background: #f6faf8; border-radius: 12px; padding: 10px; text-align: center; }
+  .summary b { display: block; font-size: 1.4rem; color: var(--green-dark); }
+  .muted { color: var(--muted); }
+  .hidden { display: none; }
+  .chip.del { padding: 4px 10px; color: #c0392b; border-color: #f0c9c4; }
+  .chip.del:disabled { opacity: .4; }
+</style>
+</head>
+<body>
+<nav>
+  <a href="/">🏠 학생 화면</a>
+  <a href="/admin.html" class="active">🔒 교사용</a>
+</nav>
+
+<main>
+  <!-- 로그인 -->
+  <section class="card login" id="loginBox">
+    <h1>🔒 교사용 관리</h1>
+    <div class="muted">교사용 코드를 입력하세요</div>
+    <input id="code" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="••••">
+    <button class="primary" id="loginBtn">확인</button>
+    <div class="err" id="loginErr"></div>
+  </section>
+
+  <!-- 관리 화면 -->
+  <div id="adminBox" class="hidden">
+    <h1>📋 번호별 점수 현황</h1>
+
+    <section class="card">
+      <div class="summary" id="summary"></div>
+      <div class="toolbar">
+        <span id="classChips"></span>
+        <span class="spacer"></span>
+        <label><input type="checkbox" id="hideZero"> 기록 없는 번호 숨기기</label>
+        <button class="chip" id="refreshBtn">🔄 새로고침</button>
+        <button class="chip" id="logoutBtn">로그아웃</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>반</th><th>번호</th><th>500ml 이하<br><small>(1점)</small></th>
+              <th>500ml~2L<br><small>(2점)</small></th><th>2L 이상<br><small>(3점)</small></th>
+              <th>테이크아웃컵<br><small>(1점)</small></th><th>총점</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+          <tfoot id="foot"></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>🕒 최근 기부 기록 (최근 50건)</h2>
+      <p class="muted" style="margin:-6px 0 12px">잘못 입력된 기록은 "취소"를 눌러 삭제하면 점수와 랭킹에서 바로 빠져요.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>시간</th><th>반</th><th>번호</th><th>종류</th><th>개수</th><th>점수</th><th>취소</th></tr></thead>
+          <tbody id="recent"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const LABEL = { small: "500ml 이하", medium: "500ml~2L", large: "2L 이상", cup: "테이크아웃컵" };
+const $ = (id) => document.getElementById(id);
+let code = sessionStorage.getItem("teacherCode") || "";
+let data = null;
+let classFilter = 0; // 0 = 전체
+
+async function load() {
+  const res = await fetch("/api/admin", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || "불러오지 못했어요.");
+  data = body;
+}
+
+async function login() {
+  code = $("code").value.trim();
+  $("loginErr").textContent = "";
+  try {
+    await load();
+    sessionStorage.setItem("teacherCode", code);
+    show();
+  } catch (e) {
+    $("loginErr").textContent = e.message;
+  }
+}
+
+function logout() {
+  sessionStorage.removeItem("teacherCode");
+  code = ""; data = null;
+  $("adminBox").classList.add("hidden");
+  $("loginBox").classList.remove("hidden");
+  $("code").value = "";
+}
+
+function show() {
+  $("loginBox").classList.add("hidden");
+  $("adminBox").classList.remove("hidden");
+  render();
+}
+
+function render() {
+  // 4개 반 x 30명 전체 목록 (기록 없으면 0)
+  const map = new Map(data.students.map((s) => [`${s.class_no}-${s.student_no}`, s]));
+  let list = [];
+  for (let c = 1; c <= 4; c++)
+    for (let n = 1; n <= 30; n++)
+      list.push(map.get(`${c}-${n}`) || { class_no: c, student_no: n, total: 0, small: 0, medium: 0, large: 0, cup: 0 });
+
+  // 반 합계 요약
+  const classTotals = [1, 2, 3, 4].map((c) =>
+    list.filter((s) => s.class_no === c).reduce((a, s) => a + s.total, 0));
+  $("summary").innerHTML =
+    `<div>전체<b>${classTotals.reduce((a, b) => a + b, 0)}점</b></div>` +
+    classTotals.map((t, i) => `<div>${i + 1}반<b>${t}점</b></div>`).join("");
+
+  // 반 필터 칩
+  $("classChips").innerHTML = [0, 1, 2, 3, 4].map((c) =>
+    `<button class="chip ${classFilter === c ? "sel" : ""}" data-c="${c}">${c === 0 ? "전체" : c + "반"}</button>`).join(" ");
+  $("classChips").querySelectorAll("button").forEach((b) =>
+    b.onclick = () => { classFilter = +b.dataset.c; render(); });
+
+  if (classFilter) list = list.filter((s) => s.class_no === classFilter);
+  if ($("hideZero").checked) list = list.filter((s) => s.total > 0);
+
+  $("rows").innerHTML = list.map((s) =>
+    `<tr class="${s.total === 0 ? "zero" : ""}"><td>${s.class_no}반</td><td>${s.student_no}번</td>
+      <td>${s.small}</td><td>${s.medium}</td><td>${s.large}</td><td>${s.cup}</td>
+      <td class="total">${s.total}점</td></tr>`).join("") ||
+    '<tr><td colspan="7" class="muted">표시할 기록이 없어요.</td></tr>';
+
+  const sum = (k) => list.reduce((a, s) => a + s[k], 0);
+  $("foot").innerHTML =
+    `<tr><td colspan="2">합계</td><td>${sum("small")}</td><td>${sum("medium")}</td>
+      <td>${sum("large")}</td><td>${sum("cup")}</td><td>${sum("total")}점</td></tr>`;
+
+  $("recent").innerHTML = data.recent.map((r) => {
+    const t = new Date(r.created_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false,
+      month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    return `<tr><td>${t}</td><td>${r.class_no}반</td><td>${r.student_no}번</td>
+      <td>${LABEL[r.bottle_type] || r.bottle_type}</td><td>${r.qty}</td><td class="total">+${r.points}</td>
+      <td><button class="chip del" data-id="${r.id}" data-desc="${r.class_no}반 ${r.student_no}번 · ${LABEL[r.bottle_type] || r.bottle_type} ${r.qty}개 (+${r.points}점)">취소</button></td></tr>`;
+  }).join("") || '<tr><td colspan="7" class="muted">아직 기록이 없어요.</td></tr>';
+
+  $("recent").querySelectorAll(".del").forEach((b) => b.onclick = () => cancelRecord(b));
+}
+
+async function cancelRecord(btn) {
+  if (!confirm(`이 기부 기록을 취소할까요?\n\n${btn.dataset.desc}\n\n취소하면 해당 점수가 차감되고 되돌릴 수 없어요.`)) return;
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, action: "delete", id: Number(btn.dataset.id) }),
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error || "취소하지 못했어요.");
+    await load();
+    render();
+  } catch (e) {
+    alert(e.message);
+    btn.disabled = false;
+  }
+}
+
+$("loginBtn").onclick = login;
+$("code").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
+$("hideZero").onchange = () => data && render();
+$("refreshBtn").onclick = async () => { try { await load(); render(); } catch (e) { alert(e.message); } };
+$("logoutBtn").onclick = logout;
+
+// 같은 탭에서 이미 로그인했다면 자동으로 열기
+if (code) load().then(show).catch(logout);
+</script>
+</body>
+</html>
